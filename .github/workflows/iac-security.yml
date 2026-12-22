@@ -193,10 +193,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install TFLint
-        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
-        with:
-          tflint_version: v0.66.0
-          checksums: 22be11cadc25cd02401e94c0ccc91aa63467debb8485c2a755d98f4c0a9d1e2e
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/tflint.zip"
+          curl -fsSL --retry 3 'https://github.com/terraform-linters/tflint/releases/download/v0.66.0/tflint_linux_amd64.zip' -o "$archive"
+          echo "22be11cadc25cd02401e94c0ccc91aa63467debb8485c2a755d98f4c0a9d1e2e  $archive" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/bin"
+          unzip -q "$archive" tflint -d "$RUNNER_TEMP/bin"
+          "$RUNNER_TEMP/bin/tflint" --version
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Install TFLint plugins
         env:
