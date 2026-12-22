@@ -14,13 +14,6 @@
 #
 # Loaded explicitly via `--config-file` in .github/workflows/iac-security.yml.
 
-skip-path:
-  # Thin wrapper around the EXTERNAL Azure/naming/azurerm module. It has no
-  # securable resources of its own; the findings attributed to it are noise from
-  # the nested external module (resources like module.<x>.module.naming.this),
-  # counted once per module that consumes naming. Not our code, not real.
-  - modules/Naming
-
 skip-check:
   # CKV_AZURE_109 — Key Vault firewall (network_acls). Exposed via
   # var.network_acls as a `dynamic` block; the LZ sets default_action=Deny.

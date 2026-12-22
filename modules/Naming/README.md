@@ -1,8 +1,10 @@
 # Naming
 
-Thin wrapper around [`Azure/naming/azurerm`](https://registry.terraform.io/modules/Azure/naming/azurerm/0.4.3) (pinned `v0.4.3`) that composes the house naming convention from the four standard segments — `subscription_acronym`, `environment`, `region_code`, `workload` — and exposes every per-type name produced by the upstream module.
+Thin wrapper around [`Azure/naming/azurerm`](https://registry.terraform.io/modules/Azure/naming/azurerm/0.4.3) (pinned to the [release commit for 0.4.3](https://github.com/Azure/terraform-azurerm-naming/commit/a837381f6857dac19e0f43eff1ab39431dbb74c0)) that composes the house naming convention from the four standard segments — `subscription_acronym`, `environment`, `region_code`, `workload` — and exposes every per-type name produced by the upstream module.
 
 Use it as a building block in any module that needs to name an Azure resource. The upstream module owns the per-type prefix (`kv-`, `cr`, `st`, …), the character set rules, and the length caps; this wrapper owns the house convention.
+
+Run `terraform init` again after upgrading to the Git source. The upstream code and module address are unchanged.
 
 ## Convention
 

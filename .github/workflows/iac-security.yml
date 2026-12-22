@@ -8,7 +8,7 @@
 # only reference it by git source. Scanning the modules at their source catches
 # misconfigurations ONCE, before any consumer ever deploys them.
 #
-# WHAT IT RUNS (all SOFT-FAIL — advisory, never blocks)
+# WHAT IT RUNS
 #   1. Checkov — the de-facto Terraform posture scanner. SARIF → artifact.
 #   2. Trivy config — IaC misconfiguration scanner (absorbed tfsec). SARIF → artifact.
 #   3. TFLint — idiomatic Terraform lint (deprecated syntax, invalid Azure
@@ -17,8 +17,7 @@
 #
 # ── ADVISORY + REGRESSION GATE ────────────────────────────────────────
 # The scanners run ADVISORY (Checkov `--soft-fail`, Trivy `--exit-code 0`,
-# TFLint `exit 0`, all `continue-on-error`) → findings surface in the logs +
-# artifacts without failing the run.
+# TFLint `--force`). TFLint installation and execution errors still fail CI.
 # ON TOP of that, a final "Checkov regression gate" step re-runs Checkov WITH
 # --baseline (/.checkov.baseline) and does NOT soft-fail: it turns the run RED
 # ONLY when a NEW finding (not in the accepted baseline) is introduced — a real
@@ -50,6 +49,7 @@ on:
       - 'tflint.tfvars'
       - '.checkov.yaml'
       - '.checkov.baseline'
+      - '.github/workflows/iac-security.yml'
   schedule:
     - cron: '0 5 * * 1'  # Mondays 05:00 UTC — weekly full IaC baseline scan
   workflow_dispatch:
@@ -97,8 +97,7 @@ jobs:
 
           # --soft-fail → checkov exits 0 regardless of findings.
           # --config-file loads the documented baseline (.checkov.yaml):
-          # skip-path for the external naming wrapper + skip-check for the
-          # by-design/parameterized false-positives. Genuine gaps stay listed.
+          # skip-check for by-design/parameterized false-positives. Genuine gaps stay listed.
           checkov \
             --directory modules/ \
             --config-file "$GITHUB_WORKSPACE/.checkov.yaml" \
@@ -194,15 +193,19 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install TFLint
+        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+          checksums: 22be11cadc25cd02401e94c0ccc91aa63467debb8485c2a755d98f4c0a9d1e2e
+
+      - name: Install TFLint plugins
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
+
+      - name: Run TFLint (advisory findings)
         run: |
           set -euo pipefail
-          curl -fsSL https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash
-          tflint --version
-
-      - name: Run TFLint (soft-fail)
-        continue-on-error: true
-        run: |
-          set -uo pipefail
           CFG="$GITHUB_WORKSPACE/.tflint.hcl"
           # Absolute path so it resolves from every module dir under --recursive.
           # Provides convention values so TFLint can evaluate name-building
@@ -211,20 +214,15 @@ jobs:
           OUT="$RUNNER_TEMP/tflint"
           mkdir -p "$OUT"
 
-          tflint --init --config "$CFG"
-
           echo "══════════════════════════════════════════════════"
           echo "  TFLint — scanning modules/ (recursive)"
           echo "══════════════════════════════════════════════════"
 
           cd modules/
-          set +e
           # Human-readable lint output to the log, plus a report saved to the
           # raw artifact. Lint findings are advisory — consult the log /
           # artifact for details.
-          tflint --recursive --config "$CFG" --var-file "$VARS" --format compact | tee "$OUT/tflint-report.txt"
-          echo "TFLint exit (human run): ${PIPESTATUS[0]} — soft-fail, always treated as success"
-          exit 0
+          tflint --recursive --force --config "$CFG" --var-file "$VARS" --format compact 2>&1 | tee "$OUT/tflint-report.txt"
 
       - name: Upload TFLint raw output
         if: always()

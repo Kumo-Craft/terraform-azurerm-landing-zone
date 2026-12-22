@@ -38,8 +38,8 @@ locals {
 }
 
 module "this" {
-  source  = "Azure/naming/azurerm"
-  version = "0.4.3"
+  # Exact Git source returned by the registry for Azure/naming/azurerm 0.4.3.
+  source = "git::https://github.com/Azure/terraform-azurerm-naming?ref=a837381f6857dac19e0f43eff1ab39431dbb74c0"
 
   prefix                 = var.prefix
   suffix                 = local.suffix
